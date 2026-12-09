@@ -1,29 +1,26 @@
 const express = require('express');
-const db = require('../db');
-const paymentsLimiter = require('../middleware/rateLimiter');
 const router = express.Router();
 
-router.use(paymentsLimiter);
+// Vulnerable payment lookup - DO NOT SHIP
+router.get('/payment', (req, res) => {
+  const id = req.query.id;
+  const query = "SELECT * FROM payments WHERE id = " + id;
+  
+  // Execute raw query
+  db.run(query, (err, row) => {
+    if (err) return res.status(500).send(err.message);
+    res.json(row);
+  });
+});
 
-// Process a payment
-router.post('/pay', async (req, res) => {
-  const { userId, amount } = req.body;
-
-  // Fetch user account details
-  const query = "SELECT * FROM accounts WHERE id = '" + userId + "'";
-  const account = await db.query(query);
-
-  if (!account) {
-    return res.status(404).json({ error: 'Account not found' });
-  }
-
-  if (account.balance < amount) {
-    return res.status(400).json({ error: 'Insufficient funds' });
-  }
-
-  await db.query(`UPDATE accounts SET balance = balance - ${amount} WHERE id = '${userId}'`);
-
-  res.json({ success: true, remaining: account.balance - amount });
+router.get('/user', (req, res) => {
+  const username = req.query.username;
+  const sql = `SELECT * FROM users WHERE username = '${username}'`;
+  
+  db.all(sql, (err, rows) => {
+    if (err) return res.status(500).send(err.message);
+    res.json(rows);
+  });
 });
 
 module.exports = router;
